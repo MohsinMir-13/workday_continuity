@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Save to Kept</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="popup">
+  <form id="form" autocomplete="off">
+    <fieldset id="presets" class="presets"><legend>Save as</legend></fieldset>
+    <label>Title <input id="title" type="text" maxlength="300"></label>
+    <p id="url" class="url"></p>
+    <label>Description <textarea id="note" rows="3" placeholder="Why does this matter? What should happen next?"></textarea></label>
+    <div id="selection-row" hidden>
+      <label class="inline"><input id="include-selection" type="checkbox" checked> Include selected text</label>
+      <textarea id="selection" rows="3"></textarea>
+    </div>
+    <label>Folder / category <input id="category" type="text" list="categories"></label>
+    <datalist id="categories"></datalist>
+    <label>Project <select id="project"><option value="">No project</option></select></label>
+    <label>Tags <input id="tags" type="text" placeholder="research, supplier"></label>
+    <div class="row">
+      <button id="save" type="submit">Save</button>
+      <button id="dictate" type="button" title="Speak a task or note">Dictate</button>
+      <button id="open-options" type="button" hidden>Options</button>
+    </div>
+    <p id="status" class="status info" role="status"></p>
+  </form>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

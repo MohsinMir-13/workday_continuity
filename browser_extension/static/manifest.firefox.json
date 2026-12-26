@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Kept Capture",
+  "version": "0.3.0",
+  "description": "Save the current page or selected text to the Kept app on this computer.",
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "scripts": ["background.js"], "type": "module" },
+  "action": { "default_title": "Save to Kept", "default_popup": "popup.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "capture@workday-continuity.invalid",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dictate to Kept</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="options">
+  <h1>Dictate</h1>
+  <p>Say it the way you would tell a colleague, for example: <em>Tomorrow, call the supplier about the delayed materials and add it to the construction project.</em> The app turns it into a task with the date and project set.</p>
+  <form id="form" autocomplete="off">
+    <div class="row">
+      <button id="mic" type="button" aria-pressed="false">Start dictating</button>
+      <label class="inline">Language <input id="lang" type="text" size="7"></label>
+    </div>
+    <div id="online-row" hidden>
+      <label class="inline"><input id="allow-online" type="checkbox"> Allow my browser's online speech service (audio leaves this computer)</label>
+    </div>
+    <label for="text">Text</label>
+    <textarea id="text" rows="5" maxlength="4000"></textarea>
+    <p id="interim" class="url" aria-live="polite"></p>
+    <div class="row"><button id="save" type="submit">Save</button></div>
+    <p id="status" class="status info" role="status"></p>
+  </form>
+  <script type="module" src="voice.js"></script>
+</body>
+</html>

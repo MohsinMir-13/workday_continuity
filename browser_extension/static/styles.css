@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; font-size: 14px; }
+body { margin: 0; }
+body.popup { width: 340px; padding: 12px; }
+body.options { max-width: 640px; margin: 24px auto; padding: 0 16px; }
+label { display: block; margin: 8px 0 2px; font-weight: 600; }
+label.inline { display: flex; gap: 6px; font-weight: 400; }
+input[type=text], textarea, select { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; }
+fieldset.presets { border: 0; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+fieldset.presets legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+fieldset.presets label { font-weight: 400; margin: 0; }
+.url { margin: 2px 0; color: GrayText; font-size: 12px; overflow-wrap: anywhere; max-height: 3.2em; overflow: hidden; }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+button { padding: 6px 14px; font: inherit; cursor: pointer; }
+.status { margin: 8px 0 0; }
+.status.ok { color: #1b6e2f; }
+.status.error { color: #b3261e; }
+@media (prefers-color-scheme: dark) { .status.ok { color: #7fd58f; } .status.error { color: #f2b8b5; } }

@@ -1,0 +1,41 @@
+[Unit]
+Description=Workday Continuity relay (zero-knowledge, stores only encrypted data)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wcrelay
+Group=wcrelay
+WorkingDirectory=/opt/wc-relay
+ExecStart=/usr/bin/node /opt/wc-relay/dist/main.js serve --host 127.0.0.1 --port 8787 --db /var/lib/wc-relay/relay.db --trust-proxy
+Restart=on-failure
+RestartSec=5
+# Stop restarting if it fails repeatedly instead of looping forever.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+# Hardening
+StateDirectory=wc-relay
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=false
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+LimitNOFILE=4096
+MemoryMax=512M
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kept Capture options</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="options">
+  <h1>Kept Capture</h1>
+  <p>Saves pages and selections to the Kept app on this computer. Nothing is sent over the internet: the extension talks only to <code>127.0.0.1</code>.</p>
+  <p id="state" class="status info" role="status"></p>
+
+  <section id="pair-section">
+    <h2>Pair with the app</h2>
+    <ol>
+      <li>In the app open <b>Settings → Browser extension</b> and turn the bridge on.</li>
+      <li>Press <b>Generate code</b>. The 8-digit code works once and expires after two minutes.</li>
+      <li>Enter it here.</li>
+    </ol>
+    <form id="pair-form" autocomplete="off">
+      <label>Code <input id="code" type="text" inputmode="numeric" maxlength="12" required></label>
+      <label>Name shown in the app <input id="name" type="text" maxlength="60"></label>
+      <button type="submit">Pair</button>
+    </form>
+    <p id="pair-status" class="status info" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Queue</h2>
+    <p>Captures are kept here until the app confirms them. Retries run every minute.</p>
+    <button id="flush" type="button">Send now</button>
+    <button id="forget" type="button" hidden>Forget pairing</button>
+  </section>
+
+  <section id="failed-section" hidden>
+    <h2>Refused by the app</h2>
+    <ul id="failed"></ul>
+  </section>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+name: workday_continuity
+description: Offline-first, account-free, end-to-end encrypted personal and shared workspace
+publish_to: 'none'
+version: 0.3.0+1
+
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  cryptography: ^2.7.0
+  flutter_secure_storage: ^11.2.0
+  sqlite3: ^3.9.3
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.1
+  bluetooth_low_energy: ^6.2.1
+  bonsoir: ^7.1.4
+  crypto: ^3.0.6
+  uuid: ^4.5.1
+  intl: ^0.20.2
+  speech_to_text: ^7.0.0
+  local_auth: '>=2.3.0 <3.0.0'
+  archive: ^4.0.0
+  xml: ^6.5.0
+  file_picker: ^13.6.3
+  url_launcher: ^6.3.1
+  workday_local_storage:
+    path: packages/workday_local_storage
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher
+
+flutter:
+  uses-material-design: true
