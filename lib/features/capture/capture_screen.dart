@@ -32,6 +32,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
   bool _dueCleared = false;
   Priority? _priorityOverride;
   bool _saving = false;
+  bool _showDetails = false;
 
   @override
   void initState() {
@@ -186,6 +187,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         _dueOverride = null;
         _dueCleared = false;
         _priorityOverride = null;
+        _showDetails = false;
       });
       ScaffoldMessenger.of(
         context,
@@ -220,6 +222,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
       ContentKind.voiceNote,
     ];
     final selectedProject = _projectOverride ?? suggestion?.projectId ?? '';
+    final projectLabel = selectedProject.isNotEmpty
+        ? projects
+              .where((p) => p.id == selectedProject)
+              .map((p) => p.title)
+              .firstOrNull
+        : (_projectOverride == null ? suggestion?.unmatchedProject : null);
+    final tagPreview = {
+      ...?suggestion?.tags,
+      ..._extraTags.text
+          .split(RegExp(r'[\s,]+'))
+          .map((t) => t.replaceFirst(RegExp(r'^#+'), '').toLowerCase())
+          .where((t) => t.isNotEmpty),
+    };
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -279,125 +294,188 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
             ],
           ),
-        const SizedBox(height: 16),
-        Text('Type', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 4),
-        // One type per row, so the list reads top to bottom.
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
+        const SizedBox(height: 12),
+        // What will be saved, worked out from the text. Details stay hidden
+        // unless the guess needs correcting, so capturing stays one step.
+        _Summary(
+          chips: [
+            (iconForKind(_kind), labelForKind(_kind)),
+            (Icons.folder_outlined, _category),
+            if (_due != null) (Icons.event, formatDue(_due!)),
+            if (projectLabel != null) (Icons.work_outline, projectLabel),
+            if (_priority != Priority.normal)
+              (Icons.flag_outlined, labelForPriority(_priority)),
+            for (final tag in tagPreview) (Icons.sell_outlined, '#$tag'),
+          ],
+          expanded: _showDetails,
+          onToggle: () => setState(() => _showDetails = !_showDetails),
+        ),
+        if (_showDetails) ...[
+          const SizedBox(height: 16),
+          Text('Type', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 4),
+          // One type per row, so the list reads top to bottom.
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            child: Column(
+              children: [
+                for (final kind in pickable)
+                  ListTile(
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    leading: Icon(iconForKind(kind)),
+                    title: Text(labelForKind(kind)),
+                    trailing: _kind == kind ? const Icon(Icons.check) : null,
+                    selected: _kind == kind,
+                    selectedTileColor: Theme.of(
+                      context,
+                    ).colorScheme.secondaryContainer,
+                    onTap: () => setState(() => _kindOverride = kind),
+                  ),
+              ],
             ),
           ),
-          child: Column(
+          const SizedBox(height: 16),
+          CategoryField(
+            key: ValueKey('cat-$_category'),
+            value: _category,
+            options: categories,
+            onChanged: (value) => _categoryOverride = value,
+          ),
+          const SizedBox(height: 12),
+          Row(
             children: [
-              for (final kind in pickable)
-                ListTile(
-                  dense: true,
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.event),
+                  label: Text(_due == null ? 'No date' : formatDue(_due!)),
+                  onPressed: () async {
+                    final picked = await pickDateTime(context, initial: _due);
+                    if (picked != null) {
+                      setState(() {
+                        _dueOverride = picked;
+                        _dueCleared = false;
+                      });
+                    }
+                  },
+                ),
+              ),
+              if (_due != null)
+                IconButton(
+                  tooltip: 'Clear date',
+                  onPressed: () => setState(() {
+                    _dueCleared = true;
+                    _dueOverride = null;
+                  }),
+                  icon: const Icon(Icons.clear),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Project',
+              prefixIcon: Icon(Icons.folder_outlined),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: projects.any((p) => p.id == selectedProject)
+                    ? selectedProject
+                    : '',
+                items: [
+                  DropdownMenuItem(
+                    value: '',
+                    child: Text(
+                      suggestion?.unmatchedProject != null &&
+                              _projectOverride == null
+                          ? 'New project: ${suggestion!.unmatchedProject}'
+                          : 'None',
+                    ),
+                  ),
+                  for (final p in projects)
+                    DropdownMenuItem(value: p.id, child: Text(p.title)),
+                ],
+                onChanged: (value) =>
+                    setState(() => _projectOverride = value ?? ''),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final p in Priority.values)
+                ChoiceChip(
+                  label: Text(labelForPriority(p)),
+                  selected: _priority == p,
+                  onSelected: (_) => setState(() => _priorityOverride = p),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _extraTags,
+            decoration: InputDecoration(
+              labelText: 'Tags',
+              helperText: suggestion != null && suggestion.tags.isNotEmpty
+                  ? 'Also from text: ${suggestion.tags.map((t) => '#$t').join(' ')}'
+                  : 'Separate with spaces or commas, or type #tag in the text',
+              prefixIcon: const Icon(Icons.sell_outlined),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One line of small chips saying what will be saved, plus a Details toggle.
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.chips,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final List<(IconData, String)> chips;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (icon, label) in chips)
+                ActionChip(
                   visualDensity: VisualDensity.compact,
-                  leading: Icon(iconForKind(kind)),
-                  title: Text(labelForKind(kind)),
-                  trailing: _kind == kind ? const Icon(Icons.check) : null,
-                  selected: _kind == kind,
-                  selectedTileColor: Theme.of(
-                    context,
-                  ).colorScheme.secondaryContainer,
-                  onTap: () => setState(() => _kindOverride = kind),
+                  avatar: Icon(icon, size: 16),
+                  label: Text(label),
+                  labelStyle: theme.textTheme.labelMedium,
+                  onPressed: onToggle,
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        CategoryField(
-          key: ValueKey('cat-$_category'),
-          value: _category,
-          options: categories,
-          onChanged: (value) => _categoryOverride = value,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.event),
-                label: Text(_due == null ? 'No date' : formatDue(_due!)),
-                onPressed: () async {
-                  final picked = await pickDateTime(context, initial: _due);
-                  if (picked != null) {
-                    setState(() {
-                      _dueOverride = picked;
-                      _dueCleared = false;
-                    });
-                  }
-                },
-              ),
-            ),
-            if (_due != null)
-              IconButton(
-                tooltip: 'Clear date',
-                onPressed: () => setState(() {
-                  _dueCleared = true;
-                  _dueOverride = null;
-                }),
-                icon: const Icon(Icons.clear),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        InputDecorator(
-          decoration: const InputDecoration(
-            labelText: 'Project',
-            prefixIcon: Icon(Icons.folder_outlined),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: projects.any((p) => p.id == selectedProject)
-                  ? selectedProject
-                  : '',
-              items: [
-                DropdownMenuItem(
-                  value: '',
-                  child: Text(
-                    suggestion?.unmatchedProject != null &&
-                            _projectOverride == null
-                        ? 'New project: ${suggestion!.unmatchedProject}'
-                        : 'None',
-                  ),
-                ),
-                for (final p in projects)
-                  DropdownMenuItem(value: p.id, child: Text(p.title)),
-              ],
-              onChanged: (value) =>
-                  setState(() => _projectOverride = value ?? ''),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final p in Priority.values)
-              ChoiceChip(
-                label: Text(labelForPriority(p)),
-                selected: _priority == p,
-                onSelected: (_) => setState(() => _priorityOverride = p),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _extraTags,
-          decoration: InputDecoration(
-            labelText: 'Tags',
-            helperText: suggestion != null && suggestion.tags.isNotEmpty
-                ? 'Also from text: ${suggestion.tags.map((t) => '#$t').join(' ')}'
-                : 'Separate with spaces or commas, or type #tag in the text',
-            prefixIcon: const Icon(Icons.sell_outlined),
-          ),
+        TextButton.icon(
+          onPressed: onToggle,
+          icon: Icon(expanded ? Icons.expand_less : Icons.tune),
+          label: Text(expanded ? 'Hide' : 'Details'),
         ),
       ],
     );
