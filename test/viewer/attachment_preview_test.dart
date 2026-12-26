@@ -70,7 +70,27 @@ void main() {
     );
   });
 
-  test('svg and pdf are not rendered', () {
+  test('pdf goes to the page renderer only when it is a real, bounded PDF', () {
+    final pdf = Uint8List.fromList(utf8.encode('%PDF-1.7\n...'));
+    expect(
+      previewAttachment('a.pdf', 'application/pdf', pdf),
+      isA<PdfPreview>(),
+    );
+    expect(
+      previewAttachment('a.bin', 'application/pdf', pdf),
+      isA<PdfPreview>(),
+      reason: 'by mime type',
+    );
+    expect(
+      previewAttachment('a.pdf', '', Uint8List.fromList(utf8.encode('hello'))),
+      isA<UnsupportedPreview>(),
+    );
+    final big = Uint8List(PreviewLimits.maxPdfBytes + 1)
+      ..setAll(0, utf8.encode('%PDF-'));
+    expect(previewAttachment('a.pdf', '', big), isA<UnsupportedPreview>());
+  });
+
+  test('svg and fake pdfs are not rendered', () {
     final svg = Uint8List.fromList(
       utf8.encode('<svg><script>alert(1)</script></svg>'),
     );

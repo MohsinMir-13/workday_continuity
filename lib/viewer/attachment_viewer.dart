@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/content_repository.dart';
 import '../platform/file_io.dart';
 import 'attachment_preview.dart';
+import 'pdf_pages_view.dart';
 import '../brand.dart';
 
 /// Read-only preview of an attachment. The decrypted bytes stay in memory;
@@ -86,6 +87,7 @@ class _AttachmentViewerScreenState extends State<AttachmentViewerScreen> {
             : null,
         sheetName: sheetName,
       ),
+      PdfPreview(:final bytes) => PdfPagesView(bytes: bytes, onSave: _save),
       UnsupportedPreview(:final reason) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

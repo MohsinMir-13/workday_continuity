@@ -2,6 +2,8 @@ import Foundation
 import Flutter
 
 public class WorkdayLocalStoragePlugin: NSObject, FlutterPlugin {
+  var pdf: PdfPages?
+
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: "workday_continuity/native_storage",
@@ -9,6 +11,14 @@ public class WorkdayLocalStoragePlugin: NSObject, FlutterPlugin {
     )
     let instance = WorkdayLocalStoragePlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
+
+    let pdfChannel = FlutterMethodChannel(
+      name: "workday_continuity/pdf",
+      binaryMessenger: registrar.messenger()
+    )
+    let pdf = PdfPages()
+    pdfChannel.setMethodCallHandler { call, result in pdf.handle(call, result: result) }
+    instance.pdf = pdf // keep it alive with the plugin
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

@@ -45,11 +45,11 @@ Expect compile errors, analyzer warnings and some failing Dart tests on the firs
 | Biometric unlock | SOURCE — NOT VERIFIED | Convenience gate only: a random token in secure storage unwraps a copy of the vault secrets after an OS biometric check. It is not a key derived from the biometric. Needs a passphrase to be set. Disabled when the passphrase is removed or the key is rotated. |
 | Database key rotation | SOURCE — NOT VERIFIED | Crash-safe two-step (pending key sealed under the old key, `PRAGMA rekey`, commit; the next open finishes an interrupted rotation). Old recovery key and quick unlock are discarded. |
 | Workspace key rotation | SOURCE — NOT VERIFIED | Revoking a device rotates the workspace key to a new epoch; the next relay sync removes it from the relay and raises the minimum epoch. A revoked device keeps what it already downloaded. |
-| Attachment viewer | SOURCE — NOT VERIFIED | Images, text/Markdown/JSON, CSV, Word (.docx text) and Excel (.xlsx first sheet), with size caps. PDF and SVG are not rendered; save a decrypted copy to open them. |
+| Attachment viewer | PARTLY VERIFIED | Images, text/Markdown/JSON, CSV, Word (.docx text) and Excel (.xlsx first sheet) and PDF pages (system engine on macOS, iOS and Android; first 500 pages, 20 MB), with size caps. SVG is not rendered, and on Windows/Linux neither is PDF; save a decrypted copy to open them. |
 
 ## Not implemented, on purpose
 
-- **PDF preview** inside the app.
+- **PDF preview on Windows and Linux.** No system PDF engine is wired up there.
 - **Automatic or background sync.** The requirements say manual only; the relay is also manual.
 - **Safari build.** Needs Xcode conversion (`browser_extension/README.md`).
 
@@ -106,3 +106,10 @@ New Dart tests, never run: `test/relay/*` (crypto vectors, full relay sync again
 - On Capture, the item type is chosen from a vertical list instead of chips.
 - Library shows categories as folders that open and close (subcategories nested, item counts), with items as poster cards: a coloured kind header, title, body preview, due date, tags and markers. Searching or opening Trash shows one flat grid of cards.
 - Analyzer 0 errors; 124/124 Dart tests and 45/45 extension tests pass. There are no widget tests for these screens yet; checked by running the app.
+
+### PDF preview (2026-12-26)
+
+- Dart: preview routing and the page view tested with a fake native channel (`test/viewer`), 134/134 tests pass.
+- macOS: app builds; the PDFKit drawing steps were run on a generated PDF and produce an upright page.
+- iOS: the Swift file type-checks against the iOS simulator SDK. Not built or run (no `ios/` folder in the project).
+- Android: Kotlin written but **not compiled** (no `android/` folder or Android SDK here).

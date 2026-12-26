@@ -48,7 +48,7 @@ Every timer, listener and loop in Dart, TypeScript and the relay was reviewed.
 - The extension stores its bridge token unencrypted in `chrome.storage.local`.
 - Dart cannot wipe secrets from memory.
 - After a push, a device moves its pull position past its own entries when nothing from another device arrived in between, so it does not download them again. If others pushed in the meantime it pulls as before.
-- PDF preview does not exist.
+- PDF preview uses the operating system's PDF engine (PDFKit, Android `PdfRenderer`) to draw pages as images. That engine parses an untrusted file inside the app's process, so a flaw in it is reachable by opening an attachment; keep the OS updated. On Android the PDF is briefly written to the app's private no-backup folder (deleted once opened). Windows and Linux have no preview.
 - The custom pairing, session, relay and bridge protocols have not been independently reviewed. Do not treat them as production-secure.
 
 ## Before relying on this

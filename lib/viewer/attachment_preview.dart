@@ -29,6 +29,12 @@ class TablePreview extends AttachmentPreview {
   final String? sheetName;
 }
 
+/// Shown page by page by the platform's PDF engine; see PdfPagesView.
+class PdfPreview extends AttachmentPreview {
+  const PdfPreview(this.bytes);
+  final Uint8List bytes;
+}
+
 class UnsupportedPreview extends AttachmentPreview {
   const UnsupportedPreview(this.reason);
   final String reason;
@@ -42,6 +48,7 @@ class PreviewLimits {
   static const int maxZipEntries = 5000;
   static const int maxXmlBytes = 8 * 1024 * 1024;
   static const int maxParagraphs = 3000;
+  static const int maxPdfBytes = 20 * 1024 * 1024;
 }
 
 AttachmentPreview previewAttachment(String name, String mime, Uint8List bytes) {
@@ -81,9 +88,15 @@ AttachmentPreview previewAttachment(String name, String mime, Uint8List bytes) {
     return parseCsv(text);
   }
   if (extension == 'pdf' || mime == 'application/pdf') {
-    return const UnsupportedPreview(
-      'PDF files are not previewed inside the app. Save a decrypted copy to open it elsewhere.',
-    );
+    if (bytes.length > PreviewLimits.maxPdfBytes) {
+      return const UnsupportedPreview(
+        'This PDF is too large to preview (over 20 MB). Save a decrypted copy to open it elsewhere.',
+      );
+    }
+    if (!_looksLikePdf(bytes)) {
+      return const UnsupportedPreview('This file is not a valid PDF.');
+    }
+    return PdfPreview(bytes);
   }
   if (extension == 'svg' || mime == 'image/svg+xml') {
     return const UnsupportedPreview(
@@ -389,4 +402,19 @@ AttachmentPreview _xlsx(Uint8List bytes) {
     rows.add(cells);
   }
   return TablePreview(rows, truncated: truncated, sheetName: 'Sheet 1');
+}
+
+/// PDFs start with "%PDF-", possibly after a little junk (the spec allows up
+/// to 1024 bytes before it).
+bool _looksLikePdf(Uint8List bytes) {
+  const magic = [0x25, 0x50, 0x44, 0x46, 0x2D];
+  final end = bytes.length < 1024 ? bytes.length : 1024;
+  for (var i = 0; i + magic.length <= end; i++) {
+    var match = true;
+    for (var j = 0; j < magic.length && match; j++) {
+      match = bytes[i + j] == magic[j];
+    }
+    if (match) return true;
+  }
+  return false;
 }

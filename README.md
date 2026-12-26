@@ -69,6 +69,6 @@ Hosting, TLS and installing the apps: `DEPLOY.md`. Design: `ARCHITECTURE.md`. Th
 
 - iOS has no general Wi-Fi Direct. Local sync uses Bonjour and TCP. A phone hotspot works only if it allows client-to-client traffic.
 - BLE hosts one connected device at a time.
-- Biometric unlock is a convenience gate, not a cryptographic one (`SECURITY.md`). PDFs have no in-app preview.
+- Biometric unlock is a convenience gate, not a cryptographic one (`SECURITY.md`). PDF preview works on macOS, iOS and Android, not on Windows or Linux.
 - The relay sees metadata, not content.
 - The custom pairing and sync protocols have had no independent security review.
