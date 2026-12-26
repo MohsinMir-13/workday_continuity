@@ -14,12 +14,13 @@
 
 | Part | Written | Compiled / analyzed | Tests run |
 |---|---|---|---|
-| Flutter app (`lib/`, Dart), including the relay client, biometric unlock, key rotation and attachment viewer | yes | **no** (Flutter/Dart were not available where this was written) | **no** (Dart tests exist in `test/` but have never been executed) |
+| Flutter app (`lib/`, Dart), including the relay client, biometric unlock, key rotation and attachment viewer | yes | yes, Flutter 3.50.4 / Dart 3.14.4: `dart format` clean, `flutter analyze` 0 errors (15 warnings, 83 infos, all style) | yes, 134 tests pass (`flutter test`) |
 | Browser extension (`browser_extension/`, TypeScript) | yes | yes, `tsc` strict, no errors | yes, 45 Node tests pass; 14 end-to-end checks pass in a real Chromium against a Node stand-in for the app's bridge (not against the Dart bridge) |
-| Relay server (`relay_server/`, TypeScript) | yes | yes, `tsc` strict, no errors | yes, 43 tests pass (auth, replay, quotas, abuse, slow clients, blobs, interop vectors); real CLI started and answered a health check |
-| Native builds, physical devices, browsers | — | **no** | **no** |
+| Relay server (`relay_server/`, TypeScript) | yes | yes, `tsc` strict, no errors | yes, 45 tests pass (auth, replay, quotas, abuse, slow clients, blobs, interop vectors); real CLI started and answered a health check |
+| macOS app | — | yes: debug and release builds (universal arm64 + x86_64, 54 MB); debug build launched and ran without errors | UI looked at by the owner; no automated UI tests |
+| Android, iOS, Windows, Linux builds; physical phones; extension against the real Dart bridge | — | **no** (no `android/`/`ios/` folders or Android SDK yet) | **no** |
 
-Expect compile errors, analyzer warnings and some failing Dart tests on the first run. The first run of `flutter analyze` and `flutter test` is the real start of verification.
+Last checked 2026-12-27. Requirement rows below still say SOURCE — NOT VERIFIED where the feature has only passed automated tests: by the rule above, that is not enough to call it complete. Where a row says "Compile" under what is required, that step is now done for macOS only.
 
 ## Requirement status
 

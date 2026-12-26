@@ -2,7 +2,7 @@
 
 The relay is optional. Without it, devices sync directly over Wi-Fi or Bluetooth and nothing else is needed.
 
-**Order of work:** get Flutter running and the Dart tests green first (section 2), then host the relay (section 1) if you want it. The app code has never been compiled.
+**Order of work:** get Flutter running and the Dart tests green first (section 2), then host the relay (section 1) if you want it. The app compiles and runs on macOS; Android and iOS builds have not been tried yet (see `IMPLEMENTATION_STATUS.md`).
 
 ## 1. Host the relay (any small Linux server)
 

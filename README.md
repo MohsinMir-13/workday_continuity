@@ -2,7 +2,7 @@
 
 Offline-first productivity workspace for macOS (Apple Silicon), Android and iOS, with a companion browser extension. There is no account and no login. Devices pair directly and sync only when you tell them to. An optional self-hosted relay (that you run yourself) can carry end-to-end encrypted changes between devices that are not on the same network.
 
-**This is a prototype whose Flutter code has never been compiled or run.** See `IMPLEMENTATION_STATUS.md` for exactly what was and was not verified. Do not store sensitive real-world information in it yet.
+**This is a prototype.** The Flutter app compiles with no analyzer errors, its 134 automated tests pass, and it builds and runs on macOS (debug and release, Apple Silicon and Intel). It has not been built for Android, iOS, Windows or Linux, not tested on physical phones, and its security protocols have not been independently reviewed. See `IMPLEMENTATION_STATUS.md` for exactly what was and was not verified. Do not store sensitive real-world information in it yet.
 
 ## What it does
 
