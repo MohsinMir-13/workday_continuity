@@ -53,6 +53,12 @@ class RelayKeyStore {
       );
       if (old.isNotEmpty && old.first['index_key'] != json['indexKey']) {
         _resetUploads(keys.workspaceId);
+        // What was uploaded under the old pseudonyms is unreadable to members
+        // now; remember the old key so the next relay sync removes it.
+        _database.db.execute(
+          'INSERT OR IGNORE INTO relay_stale_index(workspace_id, index_key) VALUES (?, ?)',
+          [keys.workspaceId, old.first['index_key']],
+        );
       }
       _database.db.execute(
         'INSERT INTO relay_key_meta(workspace_id, index_key) VALUES (?, ?) '
@@ -80,6 +86,23 @@ class RelayKeyStore {
     ]);
     _database.deleteSetting('relay.cursor.$workspaceId');
   }
+
+  /// Index keys this device used before; entries under them should go.
+  List<List<int>> staleIndexKeys(String workspaceId) => [
+    for (final row in _database.db.select(
+      'SELECT index_key FROM relay_stale_index WHERE workspace_id = ?',
+      [workspaceId],
+    ))
+      b64uDecode(row['index_key'] as String)!,
+  ];
+
+  void clearStaleIndex(
+    String workspaceId,
+    List<int> indexKey,
+  ) => _database.db.execute(
+    'DELETE FROM relay_stale_index WHERE workspace_id = ? AND index_key = ?',
+    [workspaceId, b64uEncode(indexKey)],
+  );
 
   /// Merges a key set received from a trusted member. Returns true if ours changed.
   bool merge(String workspaceId, WorkspaceKeys incoming) {

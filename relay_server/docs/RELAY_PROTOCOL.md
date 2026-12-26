@@ -29,6 +29,7 @@ Signed string: `"WCR1\n" + METHOD + "\n" + target + "\n" + time + "\n" + nonce +
 | `POST /ws/{id}/epoch` | raise `min_epoch` (monotonic) |
 | `POST /ws/{id}/push` | upsert entries `{k, e, d}` by key; each gets a new sequence number |
 | `GET /ws/{id}/pull?after=N&limit=M` | entries with `seq > N`, paged |
+| `POST /ws/{id}/entries/delete` | body `{keys: [...]}`, 1–200 keys; removes those entries (unknown keys ignored), answers `{deleted}` |
 | `PUT/GET /ws/{id}/blobs/{blobId}/{part}` | attachment parts, ≤ 1 MiB each, ≤ 32 parts |
 
 Non-members of a workspace, and workspaces that do not exist, both get the same 403. Pushing below `min_epoch` gives 409 `epoch_stale`. Exceeding the workspace quota gives 413. Row overhead (128 bytes) is counted against the quota.

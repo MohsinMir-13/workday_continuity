@@ -48,6 +48,22 @@ class ExtensionBridge {
   static const int portSpan = 10;
   static const int _maxBody = 256 * 1024;
 
+  /// Requests handled at once; more are refused with 503 so a local program
+  /// cannot pile up open connections.
+  static const int maxConcurrentRequests = 16;
+
+  /// Wrong codes allowed per pairing code (10 tries out of 10^8 values).
+  static const int maxCodeAttempts = 10;
+
+  /// Pairing attempts closer together than this are refused without using up
+  /// an attempt, so a code cannot be burnt in a burst.
+  static const Duration pairAttemptSpacing = Duration(milliseconds: 500);
+
+  /// Failed bearer-token checks allowed per minute before further unknown
+  /// tokens are refused with 429 for the rest of that minute. Valid tokens
+  /// are always accepted.
+  static const int maxAuthFailuresPerMinute = 30;
+
   final EncryptedDatabase database;
   final ContentRepository repo;
   final String Function() activeWorkspaceId;
@@ -57,6 +73,14 @@ class ExtensionBridge {
   String? _code;
   DateTime? _codeExpires;
   int _codeAttempts = 0;
+  DateTime? _lastPairAttempt;
+  int _inFlight = 0;
+  final List<DateTime> _authFailures = [];
+
+  /// Wrong codes tried against the current (or last) pairing code. Shown in
+  /// Settings so the person notices if something else is trying to pair.
+  int get wrongCodeAttempts => _wrongCodes;
+  int _wrongCodes = 0;
   final Random _random = Random.secure();
 
   bool get isRunning => _server != null;
@@ -75,7 +99,7 @@ class ExtensionBridge {
         // must never surface as an unhandled error.
         server.idleTimeout = const Duration(seconds: 15);
         server.listen(
-          (request) => unawaited(_handle(request).catchError((Object _) {})),
+          (request) => unawaited(_admit(request).catchError((Object _) {})),
           onError: (Object _) {},
           cancelOnError: false,
         );
@@ -101,6 +125,7 @@ class ExtensionBridge {
     _code = value;
     _codeExpires = DateTime.now().add(const Duration(minutes: 2));
     _codeAttempts = 0;
+    _wrongCodes = 0;
     return value;
   }
 
@@ -138,6 +163,19 @@ class ExtensionBridge {
       (origin.startsWith('chrome-extension://') ||
           origin.startsWith('moz-extension://') ||
           origin.startsWith('safari-web-extension://'));
+
+  Future<void> _admit(HttpRequest request) async {
+    if (_inFlight >= maxConcurrentRequests) {
+      request.response.persistentConnection = false;
+      return _send(request.response, 503, {'error': 'busy'});
+    }
+    _inFlight++;
+    try {
+      await _handle(request);
+    } finally {
+      _inFlight--;
+    }
+  }
 
   Future<void> _handle(HttpRequest request) async {
     final response = request.response;
@@ -182,8 +220,11 @@ class ExtensionBridge {
       }
 
       final client = _authenticate(request);
-      if (client == null)
-        return await _send(response, 401, {'error': 'unauthorized'});
+      if (client == null) {
+        return await _send(response, _authThrottled ? 429 : 401, {
+          'error': _authThrottled ? 'too_many_attempts' : 'unauthorized',
+        });
+      }
 
       if (request.method == 'GET' && path == '/v1/meta') {
         return await _send(response, 200, _meta());
@@ -231,14 +272,21 @@ class ExtensionBridge {
     if (code == null || expires == null || DateTime.now().isAfter(expires)) {
       return _send(response, 403, {'error': 'no_active_code'});
     }
+    final now = DateTime.now();
+    final last = _lastPairAttempt;
+    if (last != null && now.difference(last) < pairAttemptSpacing) {
+      return _send(response, 429, {'error': 'slow_down'});
+    }
+    _lastPairAttempt = now;
     _codeAttempts++;
-    if (_codeAttempts > 5) {
+    if (_codeAttempts > maxCodeAttempts) {
       _code = null;
       return _send(response, 429, {'error': 'too_many_attempts'});
     }
     final supplied = body['code'];
     if (supplied is! String ||
         !_constantTimeEquals(utf8.encode(supplied), utf8.encode(code))) {
+      _wrongCodes++;
       return _send(response, 403, {'error': 'wrong_code'});
     }
     _code = null; // single use
@@ -261,16 +309,28 @@ class ExtensionBridge {
     return _send(response, 200, {'ok': true, 'token': token, 'clientId': id});
   }
 
+  /// Too many failed token checks in the last minute.
+  bool get _authThrottled {
+    final cutoff = DateTime.now().subtract(const Duration(minutes: 1));
+    _authFailures.removeWhere((t) => t.isBefore(cutoff));
+    return _authFailures.length >= maxAuthFailuresPerMinute;
+  }
+
   String? _authenticate(HttpRequest request) {
     final header = request.headers.value('authorization');
-    if (header == null || !header.startsWith('Bearer ')) return null;
-    final token = header.substring(7).trim();
-    if (token.isEmpty || token.length > 200) return null;
-    final rows = database.db.select(
-      'SELECT id FROM extension_clients WHERE token_hash = ? AND revoked_at IS NULL',
-      [_hashToken(token)],
-    );
-    if (rows.isEmpty) return null;
+    final token = header != null && header.startsWith('Bearer ')
+        ? header.substring(7).trim()
+        : '';
+    final rows = token.isEmpty || token.length > 200
+        ? null
+        : database.db.select(
+            'SELECT id FROM extension_clients WHERE token_hash = ? AND revoked_at IS NULL',
+            [_hashToken(token)],
+          );
+    if (rows == null || rows.isEmpty) {
+      _authFailures.add(DateTime.now());
+      return null;
+    }
     final id = rows.first['id'] as String;
     database.db.execute(
       'UPDATE extension_clients SET last_seen_at = ? WHERE id = ?',

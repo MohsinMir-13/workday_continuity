@@ -367,6 +367,29 @@ export class Store {
     return row;
   }
 
+  /**
+   * Removes entries by key, for example ones written under an index key the
+   * members no longer use. Unknown keys are ignored. Returns how many went.
+   */
+  deleteEntries(ws: string, keys: string[]): number {
+    return this.tx(() => {
+      if (!this.stmt('SELECT 1 AS x FROM workspaces WHERE id = ?').get(ws)) throw new StoreError('not_found');
+      let deleted = 0;
+      let freed = 0;
+      for (const k of keys) {
+        const row = this.stmt('SELECT length(blob) AS n FROM entries WHERE ws = ? AND k = ?').get(ws, k) as
+          | { n: number }
+          | undefined;
+        if (!row) continue;
+        this.stmt('DELETE FROM entries WHERE ws = ? AND k = ?').run(ws, k);
+        freed += row.n + ROW_OVERHEAD;
+        deleted++;
+      }
+      if (freed > 0) this.stmt('UPDATE workspaces SET bytes = MAX(0, bytes - ?) WHERE id = ?').run(freed, ws);
+      return deleted;
+    });
+  }
+
   deleteBlob(ws: string, id: string): void {
     this.tx(() => {
       const stats = this.stmt('SELECT COALESCE(SUM(length(data)), 0) AS n, COUNT(*) AS c FROM blobs WHERE ws = ? AND id = ?').get(

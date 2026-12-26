@@ -92,6 +92,14 @@ class WorkspaceKeys {
   final Uint8List indexKey;
   final Map<int, Uint8List> _epochs;
 
+  /// The same epoch keys with another index key, to work out the pseudonyms
+  /// an earlier index key produced.
+  WorkspaceKeys withIndexKey(List<int> otherIndexKey) => WorkspaceKeys(
+    workspaceId: workspaceId,
+    indexKey: otherIndexKey,
+    epochs: _epochs,
+  );
+
   Set<int> get epochNumbers => _epochs.keys.toSet();
   int get currentEpoch => _epochs.keys.reduce(max);
   bool hasEpoch(int epoch) => _epochs.containsKey(epoch);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../data/content_repository.dart';
@@ -52,6 +53,7 @@ class RelayNotMember implements Exception {
 
 const int _maxPullPages = 2000;
 const int _pushBatch = 50;
+const int _deleteBatch = 200;
 const int _pushBatchBytes = 3 * 1024 * 1024;
 const int _maxEntryBytes = 700 * 1024;
 const int _maxBlobParts = 32;
@@ -119,10 +121,14 @@ class RelaySync {
       }
     }
 
-    // 3. Pull and merge.
+    // 3. Entries this device uploaded under an index key the members no
+    //    longer use are unreadable leftovers; remove them.
+    await _removeStale(workspaceId, workspaceKeys);
+
+    // 4. Pull and merge.
     final pull = await _pull(workspaceId, workspaceKeys);
 
-    // 4. Push what the relay does not have in its current form.
+    // 5. Push what the relay does not have in its current form.
     final pushed = await _push(workspaceId, workspaceKeys);
 
     // 5. Attachments.
@@ -139,6 +145,27 @@ class RelaySync {
       skipped: pull.skipped,
       peersNotEnrolled: notEnrolled,
     );
+  }
+
+  Future<void> _removeStale(String ws, WorkspaceKeys current) async {
+    for (final oldIndex in keys.staleIndexKeys(ws)) {
+      onProgress?.call('Removing old copies');
+      // Same epochs, old index key: gives the pseudonyms used before.
+      final old = current.withIndexKey(oldIndex);
+      final itemKeys = [
+        for (final id in repo.manifest(ws).keys) await old.itemKey(id),
+      ];
+      for (var i = 0; i < itemKeys.length; i += _deleteBatch) {
+        await api.deleteEntries(
+          ws,
+          itemKeys.sublist(i, min(i + _deleteBatch, itemKeys.length)),
+        );
+      }
+      for (final id in repo.referencedAttachmentIds(ws)) {
+        await api.deleteBlob(ws, await old.blobId(id));
+      }
+      keys.clearStaleIndex(ws, oldIndex); // only once everything went
+    }
   }
 
   Future<({int pulled, int conflicts, int needKeys, int skipped})> _pull(
@@ -231,9 +258,22 @@ class RelaySync {
     Future<void> flush() async {
       if (batch.isEmpty) return;
       onProgress?.call('Sending ${sent + batch.length}/${dirty.length}');
-      await api.push(ws, batch);
+      final reply = await api.push(ws, batch);
       for (final (id, digest) in batchIds) {
         keys.markPushed(ws, id, digest);
+      }
+      // The relay numbers a push's entries consecutively. If they follow the
+      // cursor directly, nothing from another device arrived in between, so
+      // the next pull can start after them instead of downloading our own
+      // entries again. Otherwise the cursor stays and they are pulled (and
+      // ignored by the merge) as before.
+      final seqs = reply['seqs'];
+      if (seqs is List && seqs.isNotEmpty && seqs.every((s) => s is int)) {
+        final first = seqs.first as int;
+        final last = seqs.last as int;
+        if (first == keys.cursor(ws) + 1 && last == first + seqs.length - 1) {
+          keys.setCursor(ws, last);
+        }
       }
       sent += batch.length;
       batch = [];

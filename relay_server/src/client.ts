@@ -95,6 +95,7 @@ export class RelayClient {
   putBlobPart(ws: string, id: string, part: number, data: Buffer) { return this.request('PUT', `/v1/ws/${ws}/blobs/${id}/${part}`, data); }
   getBlobPart(ws: string, id: string, part: number) { return this.request('GET', `/v1/ws/${ws}/blobs/${id}/${part}`); }
   blobInfo(ws: string, id: string) { return this.request('GET', `/v1/ws/${ws}/blobs/${id}`); }
+  deleteEntries(ws: string, keys: string[]) { return this.request('POST', `/v1/ws/${ws}/entries/delete`, { keys }); }
 }
 
 /** The secret a workspace's members share. It never leaves member devices. */

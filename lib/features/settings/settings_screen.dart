@@ -744,6 +744,11 @@ class _BridgeCardState extends State<_BridgeCard> {
               subtitle: Text(
                 _code == null
                     ? 'Generate a one-time code and enter it in the extension\'s options.'
+                    : bridge.wrongCodeAttempts > 0
+                    ? 'Expires in ${remaining < 0 ? 0 : remaining} s. '
+                          '${bridge.wrongCodeAttempts} wrong ${bridge.wrongCodeAttempts == 1 ? 'code was' : 'codes were'} '
+                          'tried. If that was not you, another program on this '
+                          'computer may be trying to pair.'
                     : 'Expires in ${remaining < 0 ? 0 : remaining} s. Works once.',
               ),
               trailing: TextButton(

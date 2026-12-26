@@ -236,6 +236,17 @@ class RelayApi {
     return _json(r);
   }
 
+  /// Removes entries by key; unknown keys are ignored. At most 200 per call.
+  Future<int> deleteEntries(String ws, List<String> keys) async {
+    final r = _json(
+      await request('POST', '/v1/ws/$ws/entries/delete', json: {'keys': keys}),
+    );
+    return r['deleted'] is int ? r['deleted'] as int : 0;
+  }
+
+  Future<void> deleteBlob(String ws, String blobId) =>
+      request('DELETE', '/v1/ws/$ws/blobs/$blobId');
+
   Future<Map<String, Object?>> pull(
     String ws,
     int after, {

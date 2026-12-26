@@ -115,6 +115,7 @@ void main() {
         )).$1,
         403,
       );
+      await Future<void>.delayed(ExtensionBridge.pairAttemptSpacing);
       expect((await call('POST', '/v1/pair', body: {'code': code})).$1, 200);
       expect(
         (await call('POST', '/v1/pair', body: {'code': code})).$1,
@@ -123,6 +124,52 @@ void main() {
       );
     },
   );
+
+  test('a burst of pairing guesses cannot burn the code', () async {
+    final code = bridge.createPairingCode();
+    expect(
+      (await call('POST', '/v1/pair', body: {'code': '00000000'})).$1,
+      403,
+    );
+    // Immediate retries are refused without using up an attempt.
+    for (var i = 0; i < 20; i++) {
+      final (status, data) = await call(
+        'POST',
+        '/v1/pair',
+        body: {'code': '00000001'},
+      );
+      expect(status, 429);
+      expect(data['error'], 'slow_down');
+    }
+    expect(bridge.wrongCodeAttempts, 1);
+    await Future<void>.delayed(ExtensionBridge.pairAttemptSpacing);
+    expect((await call('POST', '/v1/pair', body: {'code': code})).$1, 200);
+  });
+
+  test('a code is withdrawn after ten wrong guesses', () async {
+    final code = bridge.createPairingCode();
+    for (var i = 0; i < ExtensionBridge.maxCodeAttempts; i++) {
+      expect(
+        (await call('POST', '/v1/pair', body: {'code': '0000000$i'})).$1,
+        403,
+      );
+      await Future<void>.delayed(ExtensionBridge.pairAttemptSpacing);
+    }
+    expect(bridge.wrongCodeAttempts, ExtensionBridge.maxCodeAttempts);
+    final (status, data) = await call('POST', '/v1/pair', body: {'code': code});
+    expect(status, 429);
+    expect(data['error'], 'too_many_attempts');
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  test('failed token checks are limited; a valid token still works', () async {
+    final token = await pair();
+    for (var i = 0; i < ExtensionBridge.maxAuthFailuresPerMinute - 1; i++) {
+      expect((await call('GET', '/v1/meta', token: 'guess$i')).$1, 401);
+    }
+    expect((await call('GET', '/v1/meta', token: 'one-more')).$1, 429);
+    expect((await call('GET', '/v1/meta', token: 'and-another')).$1, 429);
+    expect((await call('GET', '/v1/meta', token: token)).$1, 200);
+  });
 
   test(
     'capture requires a valid token and tokens are stored only as hashes',

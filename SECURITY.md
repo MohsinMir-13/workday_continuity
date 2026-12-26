@@ -41,13 +41,13 @@ Every timer, listener and loop in Dart, TypeScript and the relay was reviewed.
 ## Known limits (not fixed)
 
 - **Biometric unlock is a convenience gate.** The secret it releases is stored in the OS keystore; it is not derived from your face or finger. Anyone able to read that keystore entry and bypass the OS prompt (rooted or jailbroken device, malware with the app's keychain access) can skip the biometric check. The passphrase remains the strong factor.
-- The Dart bridge does not cap simultaneous connections and global pairing attempts are shared, so a local program can burn the five attempts of a pairing code (denial of service only; it cannot guess 10⁸ values in five tries). Loopback only, off by default.
-- Bridge tokens are not rate-limited (256-bit random).
-- Two devices that enable the relay independently pick the same key set deterministically, but entries pushed under the losing key stay on the relay as unreadable leftovers.
+- The Dart bridge handles at most 16 requests at once (more get 503). Pairing attempts closer than 500 ms are refused without counting, and a code allows 10 wrong guesses (10 out of 10⁸ values). A program on the same computer can still use those up slowly, which only blocks pairing until a new code is made; Settings shows how many wrong codes were tried so this is visible. Loopback only, off by default.
+- Bridge tokens are 256-bit random. After 30 failed token checks in a minute, unknown tokens get 429 for the rest of that minute; a valid token is always accepted.
+- Two devices that enable the relay independently pick the same key set deterministically. A device whose index key lost remembers the old key and, on its next relay sync, deletes the entries and attachments it had uploaded under it (`POST /ws/{id}/entries/delete`).
 - A device keeps what it already received after it is revoked.
 - The extension stores its bridge token unencrypted in `chrome.storage.local`.
 - Dart cannot wipe secrets from memory.
-- The relay re-sends a device's own pushed entries on its next pull (wasteful, harmless).
+- After a push, a device moves its pull position past its own entries when nothing from another device arrived in between, so it does not download them again. If others pushed in the meantime it pulls as before.
 - PDF preview does not exist.
 - The custom pairing, session, relay and bridge protocols have not been independently reviewed. Do not treat them as production-secure.
 

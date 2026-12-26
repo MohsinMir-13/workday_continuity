@@ -233,6 +233,10 @@ function describeError(code: string): string {
       return 'No pairing code is active. Generate a new one in the app (Settings → Browser extension).';
     case 'too_many_attempts':
       return 'Too many wrong attempts. Generate a new code in the app.';
+    case 'slow_down':
+      return 'Too many tries at once. Wait a second and try again.';
+    case 'busy':
+      return 'The app is busy. Try again in a moment.';
     case 'origin_not_allowed':
       return 'The app refused this browser origin.';
     default:

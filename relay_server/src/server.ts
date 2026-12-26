@@ -70,6 +70,7 @@ const SMALL_BODY_MAX = 16 * 1024;
 const LINGER_MS = 2_000;
 const LINGER_MAX_BYTES = 8 * 1024 * 1024;
 const PULL_RESPONSE_MAX = 3 * 1024 * 1024;
+const MAX_DELETE_KEYS = 200;
 const MAX_TARGET_LENGTH = 2048;
 const MIN_ENVELOPE = 1 + 4 + 12 + 16;
 
@@ -246,7 +247,7 @@ export function createRelay(partial: Partial<RelayConfig> & { dbPath: string }):
       }
     }
 
-    const ws = /^\/v1\/ws\/([^/]+)(?:\/(members|epoch|push|pull|blobs)(?:\/([^/]+))?(?:\/([^/]+))?)?$/.exec(path);
+    const ws = /^\/v1\/ws\/([^/]+)(?:\/(members|epoch|push|pull|entries|blobs)(?:\/([^/]+))?(?:\/([^/]+))?)?$/.exec(path);
     if (!ws) throw new HttpError(404, 'not_found');
     const wsId = ws[1]!;
     const sub = ws[2];
@@ -317,6 +318,15 @@ export function createRelay(partial: Partial<RelayConfig> & { dbPath: string }):
           entries.push({ k, epoch: e as number, blob });
         }
         return send(res, 200, { ok: true, ...store.push(wsId, caller.id, entries, now) });
+      }
+      if (sub === 'entries' && arg1 === 'delete' && method === 'POST' && arg2 === undefined) {
+        state.label = 'ws.entries.delete';
+        const keys = parseJson(body)['keys'];
+        if (!Array.isArray(keys) || keys.length < 1 || keys.length > MAX_DELETE_KEYS ||
+            !keys.every((k) => typeof k === 'string' && KEY_PATTERN.test(k))) {
+          throw new HttpError(400, 'bad_request');
+        }
+        return send(res, 200, { ok: true, deleted: store.deleteEntries(wsId, keys as string[]) });
       }
       if (sub === 'pull' && method === 'GET' && arg1 === undefined) {
         state.label = 'ws.pull';

@@ -290,6 +290,13 @@ class EncryptedDatabase {
       )
     ''');
     db.execute('''
+      CREATE TABLE IF NOT EXISTS relay_stale_index (
+        workspace_id TEXT NOT NULL,
+        index_key TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, index_key)
+      )
+    ''');
+    db.execute('''
       CREATE TABLE IF NOT EXISTS relay_pending_removals (
         workspace_id TEXT NOT NULL,
         device_id TEXT NOT NULL,

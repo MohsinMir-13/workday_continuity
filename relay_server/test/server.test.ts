@@ -274,6 +274,32 @@ describe('mailbox', () => {
   });
 });
 
+describe('entry deletion', () => {
+  test('members delete entries by key, freeing quota; others cannot', async () => {
+    const a = await h.device(); const stranger = await h.device();
+    const id = wsId(60); const keys = WorkspaceKeys.generate(id);
+    await a.createWorkspace(id);
+    const one = entry(keys, 'one', 'first'); const two = entry(keys, 'two', 'second');
+    await a.push(id, [one, two]);
+    const before = ((await a.info(id)).json as { bytes: number }).bytes;
+    assert.equal((await stranger.deleteEntries(id, [one.k])).status, 403);
+    const res = await a.deleteEntries(id, [one.k, 'x'.repeat(43)]);
+    assert.equal(res.status, 200);
+    assert.equal((res.json as { deleted: number }).deleted, 1, 'unknown keys are ignored');
+    const left = (await a.pull(id, 0)).json as { entries: Array<{ k: string }> };
+    assert.deepEqual(left.entries.map((e) => e.k), [two.k]);
+    assert.ok(((await a.info(id)).json as { bytes: number }).bytes < before);
+  });
+
+  test('malformed deletions are refused', async () => {
+    const a = await h.device(); const id = wsId(61);
+    await a.createWorkspace(id);
+    assert.equal((await a.request('POST', `/v1/ws/${id}/entries/delete`, { keys: [] })).status, 400);
+    assert.equal((await a.request('POST', `/v1/ws/${id}/entries/delete`, { keys: ['../x'] })).status, 400);
+    assert.equal((await a.request('POST', `/v1/ws/${id}/entries/delete`, { keys: Array(201).fill('k'.repeat(43)) })).status, 400);
+  });
+});
+
 describe('attachment blobs', () => {
   test('multi-part upload and download round trip, bound to position', async () => {
     const a = await h.device(); const id = wsId(40); const keys = WorkspaceKeys.generate(id);

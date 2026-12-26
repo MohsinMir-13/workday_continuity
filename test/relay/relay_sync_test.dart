@@ -88,6 +88,64 @@ void main() {
     expect(quiet.pulled, 0);
   });
 
+  test('a device does not download its own pushes again', () async {
+    for (var i = 0; i < 3; i++) {
+      a.repo.create(workspaceId: ws, kind: ContentKind.note, title: 'n$i');
+    }
+    await a.sync().sync(ws);
+    relay.served = 0;
+    await a.sync().sync(ws);
+    expect(relay.served, 0, reason: 'nothing new on the relay but our own');
+
+    // When another device pushed in between, its entries still arrive.
+    await b.sync().sync(ws);
+    b.repo.create(workspaceId: ws, kind: ContentKind.task, title: 'from B');
+    await b.sync().sync(ws);
+    a.repo.create(workspaceId: ws, kind: ContentKind.task, title: 'from A');
+    relay.served = 0;
+    await a.sync().sync(ws);
+    expect(titles(a), contains('from B'));
+    expect(relay.served, greaterThan(0));
+  });
+
+  test('entries under a losing index key are removed from the relay', () async {
+    // Two devices turn the relay on separately, so each has its own keys.
+    final c = await Node.create(relay, 3);
+    addTearDown(c.device.dispose);
+    a.device.trust(c.device, ws);
+    c.device.trust(a.device, ws);
+    c.keys.enable(ws);
+    a.repo.create(workspaceId: ws, kind: ContentKind.note, title: 'from A');
+    c.repo.create(workspaceId: ws, kind: ContentKind.note, title: 'from C');
+    await a.sync().sync(ws);
+    await c.sync().sync(ws); // c is a member only once a added it
+    expect(relay.entries[ws]!.length, greaterThanOrEqualTo(2));
+
+    // A direct sync exchanges items and key sets; both pick the same winner.
+    final aKeys = a.keys.load(ws)!;
+    final cKeys = c.keys.load(ws)!;
+    a.keys.merge(ws, cKeys);
+    c.keys.merge(ws, aKeys);
+    for (final item in a.repo.query(ItemQuery(workspaceId: ws))) {
+      c.repo.applyRemote(item);
+    }
+    for (final item in c.repo.query(ItemQuery(workspaceId: ws))) {
+      a.repo.applyRemote(item);
+    }
+    final winner = a.keys.load(ws)!;
+    expect(winner.sameAs(c.keys.load(ws)!), isTrue);
+
+    await a.sync().sync(ws);
+    await c.sync().sync(ws);
+    final expected = {
+      for (final item in a.repo.query(ItemQuery(workspaceId: ws)))
+        await winner.itemKey(item.id),
+    };
+    expect(relay.entries[ws]!.keys.toSet(), expected, reason: 'no leftovers');
+    expect(a.keys.staleIndexKeys(ws), isEmpty);
+    expect(c.keys.staleIndexKeys(ws), isEmpty);
+  });
+
   test('the relay stores nothing readable', () async {
     a.repo.create(
       workspaceId: ws,

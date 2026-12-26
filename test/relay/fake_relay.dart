@@ -21,6 +21,9 @@ class FakeRelay {
   DateTime Function() now = DateTime.now;
   int requests = 0;
 
+  /// Entries handed out by pull, to see what a device downloads.
+  int served = 0;
+
   void enroll(String id, List<int> publicKey) =>
       devices[id] = Uint8List.fromList(publicKey);
 
@@ -56,7 +59,7 @@ class FakeRelay {
       return err(401, 'unauthorized');
 
     final m = RegExp(
-      r'^/v1/ws/([^/]+)(?:/(members|epoch|push|pull|blobs)(?:/([^/]+))?(?:/([^/]+))?)?$',
+      r'^/v1/ws/([^/]+)(?:/(members|epoch|push|pull|entries|blobs)(?:/([^/]+))?(?:/([^/]+))?)?$',
     ).firstMatch(uri.path);
     if (m == null) return err(404, 'not_found');
     final ws = m.group(1)!;
@@ -104,16 +107,18 @@ class FakeRelay {
         if ((raw as Map)['e'] as int < minEpoch[ws]!)
           return err(409, 'epoch_stale');
       }
+      final seqs = <int>[];
       for (final raw in list) {
         final r = raw as Map;
         final s = seq[ws] = seq[ws]! + 1;
+        seqs.add(s);
         entries[ws]![r['k'] as String] = (
           e: r['e'] as int,
           s: s,
           b: b64uDecode(r['b'])!,
         );
       }
-      return ok({'head': seq[ws]});
+      return ok({'seqs': seqs, 'head': seq[ws]});
     }
     if (sub == 'pull') {
       final q = uri.queryParameters;
@@ -122,6 +127,7 @@ class FakeRelay {
       final rows = entries[ws]!.entries.where((e) => e.value.s > after).toList()
         ..sort((x, y) => x.value.s.compareTo(y.value.s));
       final page = rows.take(limit).toList();
+      served += page.length;
       return ok({
         'head': seq[ws],
         'more': rows.length > page.length,
@@ -135,6 +141,18 @@ class FakeRelay {
             },
         ],
       });
+    }
+    if (sub == 'entries' && a1 == 'delete' && method == 'POST') {
+      final keys = json()['keys'] as List;
+      var deleted = 0;
+      for (final k in keys) {
+        if (entries[ws]!.remove(k) != null) deleted++;
+      }
+      return ok({'deleted': deleted});
+    }
+    if (sub == 'blobs' && a1 != null && a2 == null && method == 'DELETE') {
+      blobs[ws]!.remove(a1);
+      return ok();
     }
     if (sub == 'blobs' && a1 != null) {
       final parts = blobs[ws]!.putIfAbsent(a1, () => {});
